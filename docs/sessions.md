@@ -14,7 +14,7 @@ software, not live aviation information or a real booking service.
 | [01](week-01.md) | Recover a useful Git change without discarding other work | Diff, commit and recovered branch |
 | [02](week-02.md) | Distinguish application tests from a required merge check | Assertion, exact run and current merge requirements |
 | [03](week-03.md) | Compare human, CI and release authority | Pinned workflow source, actual job-token logs and a least-access decision |
-| [04](week-04.md) | Investigate an Actions run and assess a job timeout | Event, checkout revision, actual durations and timeout decision |
+| [04](week-04.md) | Solve three GitHub Actions problems: a failed check, a green run and a timeout | Failing assertion, event and checkout revision, and a timeout decision |
 | [05](week-05.md) | Verify a release's actual provenance | Downloaded bytes, digest, attestation and trusted producer |
 | [06](week-06.md) | Triage a genuine CodeQL result, if present | Actual alert path and analysis revision; otherwise BLOCKED |
 | [07](week-07.md) | Turn a Copilot-assisted feature request into a reviewed change | Request, plan, diff, tests and personal review |
@@ -39,8 +39,8 @@ owner has aligned the materials.
 ## Choose the setup your task needs
 
 Week 03 starts with a fresh clone and three customer questions; its public
-browser fallback remains available. Week 04 can start with read-only GitHub
-investigation. Neither needs an application server, Node or a learner branch
+browser fallback remains available. Week 04 is browser-first and read-only
+against `msfttoler/wre-week-02` and `msfttoler/changelog-feed`. Neither needs an application server, Node or a learner branch
 for the ordinary read-only work. Follow the week's guide for its actual target
 and permission. Hosted
 reads need existing authorized access; a public browser view does not prove a
@@ -178,7 +178,7 @@ invent a result, change shared resources, or require another learner's review.
 | 01 | Compare the original and recovered commit's file snapshots and parent histories. Explain why matching content does not mean they are the same commit, and what happens to the saved edit if the original machine is lost. |
 | 02 | For the proposed $60 rule, independently trace $59.99, $60 and $60.01 through the existing code and proposed assertion. Identify which old expectations would change. This is a source-based proposal, not a test result. |
 | 03 | For each matrix row, name one action the actor needs and one broader permission that is unnecessary. Explain what an actual runtime log could add and what the source alone cannot prove. |
-| 04 | Compare two accessible completed job durations for the same selected job, if available. Explain why a single fast run is not enough to set a timeout; if a second run is missing, name the exact additional evidence needed. |
+| 04 | For PR 4, explain what new evidence the owner needs if the head changes after a run. Then compare two completed durations for the checkout job, if available, and explain why one fast run is not enough to change a 5-minute timeout. |
 | 05 | For the selected asset, distinguish matching bytes, a verified statement, and an approved producer. Explain which decision changes if the independently supplied digest is unavailable or differs; do not alter the asset. |
 | 06 | For the actual alert, identify any input covered by available evidence and an uncovered or unknown input. For the body-limit fallback, compare the inputs in the existing tests. Explain what a local test would establish and why it would not itself establish a hosted scan result. |
 | 07 | For the callsign request, write acceptance examples for an omitted, blank and unmatched filter. Compare them with an owner-approved callsign request if one exists; otherwise label the semantics as proposed and compare them with the observed source. Do not substitute this for the blocked boundary case. |
