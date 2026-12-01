@@ -1,295 +1,133 @@
-# Week 04: Investigate the run that actually happened
+# Week 04: Solve three GitHub Actions problems
 
-The airline's engineer needs a workflow that tests the intended change without
-running longer than necessary. You will connect the workflow definition to an
-actual run and its checkout, then assess a job's timeout using real evidence.
-A successful run can teach tracing but is not a fabricated failure.
+A checkout team charges $5 delivery below $50 and nothing at $50 or more.
+They have three questions about their GitHub Actions results:
+
+1. **The check fails.** A $49 order fails a test. What failed, and did the
+   later change fix it?
+2. **The check is green.** Does a green run on `main` say anything about the
+   pull request the team cares about?
+3. **A job might hang.** The job has a 5-minute limit. Is that the right
+   number, and what evidence would change it?
+
+**By the end:** find the cause of a failed check, say which change a green run
+actually tested, and make a retain-or-investigate call on a job timeout.
+
+## Scope and target
+
+This is the approved Week 04 route, hosted in the Flight Deck learner guide.
+Like Week 02, the exercise target is the separate public classroom repository
+[`msfttoler/wre-week-02`](https://github.com/msfttoler/wre-week-02), plus one
+independent Pages run in
+[`msfttoler/changelog-feed`](https://github.com/msfttoler/changelog-feed).
+It does not use the Flight Deck app or its workflows. Earlier Flight Deck
+timeout notes are retired for this week; do not mix the two routes.
+
+Everything is read-only. You need a browser signed in to GitHub.com. The `gh`
+CLI is optional and only reads public data. No clone, editor, admin role,
+peer approval, workflow dispatch, rerun or script is part of this week.
+If a page or log is unavailable, write down what is missing and keep going.
 
 ## Before class
 
-- **Owner and facilitator:** Approve `msfttoler/wre-flight-deck` as the
-  exercise target, confirm the approved `wre-v1` SHA and provide an
-  accessible, actual Actions run URL if one exists. Without target approval,
-  the target-dependent investigation is **BLOCKED**. A failure is not
-  guaranteed. If no run is visible, prepare to inspect the baseline workflow
-  and mark hosted investigation **BLOCKED**; do not trigger or rerun one.
-- **Learner, required for the full hosted route:** A browser and existing
-  read-only access to the selected run and logs. No previous week, local app,
-  Node, learner branch, repository write or admin role is required.
-- **Optional:** An already authorized `gh` for run reads, and Git 2.23+ and
-  a new clone for local source comparison. No local edit or app is needed.
+- The facilitator opens each link below and confirms it still loads. These
+  are historical runs; an old observation is not current execution evidence.
+- Learners make one private note with four fields: failure and likely fix;
+  run, event and tested code; duration and timeout; owner and next check.
 
-Read [shared setup and evidence](sessions.md). If using `gh`, run
-`gh --version` and `gh auth status --help`. Only if help lists both
-`--active` and `--no-refresh`, privately use
-`gh auth status --active --no-refresh --hostname github.com`; otherwise record
-CLI status as unknown. Do not display tokens or expand credentials. List
-actual runs with:
+## The model
 
-```bash
-gh run list --repo msfttoler/wre-flight-deck --limit 10
-```
+- A **workflow** file says when jobs run and what they do.
+- A **run** records what happened for one event, at one revision.
+- **Checkout** picks the code a job actually tests. For a `pull_request`
+  event that can be a test merge commit, so its SHA can differ from the PR
+  head without being stale.
+- Source, run metadata and checkout logs are three separate pieces of
+  evidence. A green badge alone does not tell you which change it covered.
 
-Alternatively, open `https://github.com/msfttoler/wre-flight-deck` >
-**Actions** and read the available list. No accessible run means hosted
-execution evidence is **BLOCKED**, not that CI never ran. Keep a note outside
-any clone with the target, role, UTC time, run URL, attempt, actual commands
-or UI observations, result and limits. Redact secrets and private log content.
+## Facilitator demo: one checkout investigation
 
-### Optional: inspect source in a fresh clone
+Predict first: what would you need to see before calling the checkout change
+tested?
 
-From a parent you own, replace `YOUR-ID` with a unique, non-sensitive handle
-and attempt suffix using only letters, digits and hyphens, such as `river-a1`:
+1. Open the pinned workflow
+   [`checks.yml` at `dd698ba5`](https://github.com/msfttoler/wre-week-02/blob/dd698ba5ae19b3cf9aebface5b9639e2b7a8ca51/.github/workflows/checks.yml).
+   Find `pull_request`, `contents: read`, the checkout step and
+   `timeout-minutes: 5`. This file declares configuration; it does not prove
+   which workflow revision an older run used.
+2. Open the [failed run](https://github.com/msfttoler/wre-week-02/actions/runs/43446487760/attempts/1),
+   then **Checkout tests** > **Run checkout tests**. Read the actual
+   assertion for the $49 order.
+3. Open the [later passing run](https://github.com/msfttoler/wre-week-02/actions/runs/43452777146/attempts/1).
+   Check its event and checkout before deciding which change it covers.
+   The fix is commit `26263be78b9a4e812b5a77e04299bfdba513aa5a`.
 
-```bash
-git clone https://github.com/msfttoler/wre-flight-deck.git wre-w04-YOUR-ID
-```
-
-Only if cloning succeeds, enter it:
+Optional CLI reads:
 
 ```bash
-cd wre-w04-YOUR-ID
+gh run view 43446487760 --repo msfttoler/wre-week-02 --log-failed
+gh run view 43452777146 --repo msfttoler/wre-week-02 --verbose
 ```
 
-If `cd` fails, stop before running Git. Otherwise check the target and tag:
+## Independent practice (35-70)
+
+Work on your own. Do not edit or rerun anything.
+
+### 1. A build passed. Did the site publish?
+
+Open attempt 1 of the
+[Pages run](https://github.com/msfttoler/changelog-feed/actions/runs/42128928514/attempts/1).
+Compare the build and deploy jobs. If a job failed, open the failed step and
+record the error.
 
 ```bash
-git remote -v
-git status --short --branch
-git rev-parse 'wre-v1^{commit}'
+gh run view 42128928514 --attempt 1 --repo msfttoler/changelog-feed --verbose
+gh run view 42128928514 --attempt 1 --repo msfttoler/changelog-feed --log-failed
 ```
 
-Compare both origin URLs with `msfttoler/wre-flight-deck` without exposing
-credentials and compare the tag commit with the owner's approved SHA. A
-different target, dirty clone, missing tag or mismatch is **BLOCKED**. List
-workflow files from the verified tag, not the clone's default branch:
+Some log lines show `UNKNOWN STEP`; use the job and step names from
+`--verbose` or the browser. Tell the site owner what you saw and one next
+authorized check. Do not call it a GitHub-wide outage or claim a retry worked.
+
+### 2. Main is green. Is PR 4 covered?
+
+Open [PR 4](https://github.com/msfttoler/wre-week-02/pull/4). Copy the head
+SHA from **Commits**, then open **Checks** and link the check to that head,
+or mark the link unknown. Compare it with the
+[green main run](https://github.com/msfttoler/wre-week-02/actions/runs/43453174294/attempts/1)
+and the [historical PR run](https://github.com/msfttoler/wre-week-02/actions/runs/43543017139/attempts/1).
+Each result belongs to its own event and revision.
 
 ```bash
-git ls-tree -r --name-only wre-v1 -- .github/workflows
+gh pr view 4 --repo msfttoler/wre-week-02 --json state,headRefOid
+gh pr checks 4 --repo msfttoler/wre-week-02
+gh run view 43453174294 --attempt 1 --repo msfttoler/wre-week-02 --json event,headSha,conclusion
+gh run view 43543017139 --attempt 1 --repo msfttoler/wre-week-02 --json event,headSha,conclusion
 ```
 
-This investigation reads the tag directly; it does not need a learner branch,
-application server or local edit. A local app is not an Actions runner or
-hosted evidence.
+`gh pr checks` can exit nonzero for a failed check; that is different from an
+auth or network error. Propose a boundary test ($49.99, $50, $50.01) and say
+how an authorized new PR check would validate a fix.
 
-## 00-03: The customer problem
+### 3. Keep the 5-minute limit or investigate?
 
-**Say:** "A green check is useful only if it tested the change we care about.
-And a timeout is useful only if it gives normal work enough time to finish."
+Use the pinned `timeout-minutes: 5`. Compare it with completed, non-skipped
+job durations where you can see them. One run is not a typical duration, and
+a failed or short job is not the normal maximum. Decide to keep the limit or
+ask the owner for more normal runs and their tolerance.
 
-## 03-05: Three questions, one investigation
+If a customer says a job is "stuck" but it is still **queued**, look at
+`runs-on` and runner availability first. A longer execution timeout does not
+fix a job that never started.
 
-Write a prediction for each question before opening the evidence:
+## Self-check and close (70-85)
 
-1. What events, permissions and checkout does the workflow declare?
-2. Which event and source does an actual run report?
-3. Did the run test the intended change, and how long did its job take?
-   Use an actual completed, non-skipped job's duration, or record it as
-   **unknown**, before deciding whether its timeout is justified.
+Write three short customer handoffs: the Pages result and next owner check;
+which checkout run does or does not apply to PR 4; and the timeout decision
+with its owner. Mark anything you could not see as unknown.
 
-## 05-07: Flash Rewind
+If PR 4's head changes after a run, name the new evidence the owner needs.
+Do not call a merge SHA stale only because it differs from the head.
 
-An event, the workflow definition and the code checked out are related, but
-they are not interchangeable. A green badge alone does not identify each one.
-
-## 07-10: Model and setup
-
-An eligible **event**, subject to filters and conditions, can start a
-workflow. Its **permissions** constrain the job token; **checkout** selects
-the code the job uses. A run contains jobs; jobs contain steps on a runner.
-The workflow-source revision, run head SHA and checked-out code are separate
-questions. A pull request may test a merge commit, not the PR head.
-
-Show the actual run list or, if unavailable, the baseline workflow source.
-State whether a failure, a successful run or no run is available. Do not call
-an expected observation a recorded result. Before timeout analysis, read the
-duration of an actual completed, non-skipped job from its timestamps or mark
-duration **unknown**; do not estimate from the workflow run's total time.
-
-## 10-28: One facilitator investigation
-
-1. In GitHub, open **Code** > branch/tag selector > **Tags** > `wre-v1`.
-   Open the displayed commit and compare its full SHA with the owner's
-   approved baseline. If it is unavailable or mismatched, mark the baseline
-   comparison **BLOCKED**. Otherwise open `.github/workflows` and the
-   selected workflow. Inspect its triggers, workflow and job permissions,
-   and checkout step, including any explicit ref. If permissions are omitted,
-   record effective defaults and policy as unknown. This baseline does not
-   establish which workflow revision executed.
-2. With the already-authorized CLI, list actual runs:
-
-   ```bash
-   gh run list --repo msfttoler/wre-flight-deck --limit 10
-   ```
-
-   Browser-only fallback: open **Actions** > an actual workflow or **All
-   workflows**. If no run is accessible, mark run evidence **BLOCKED**, skip
-   steps 3-5 and explain what the source alone cannot answer. Otherwise
-   choose the current attempt of an observed run; do not start a new one.
-   Record its URL, workflow, event, branch, head SHA, attempt, time and
-   conclusion wherever displayed. If a field is not visible, record unknown.
-3. Select an actual job under **Jobs**, then expand its checkout, setup and
-   test steps as available. Record the step outcome and checkout ref/SHA
-   shown in the logs. The run's displayed head SHA is not automatically
-   the code checked out. If logs are missing or expired, retain the
-   metadata and mark checkout and cause **BLOCKED**.
-   For the CLI route, replace `RUN_ID` with the actual numeric run ID:
-
-   ```bash
-   gh run view RUN_ID --repo msfttoler/wre-flight-deck --json databaseId,attempt,event,headBranch,headSha,status,conclusion,workflowName,url,jobs
-   gh run view RUN_ID --repo msfttoler/wre-flight-deck --json jobs \
-     --jq '.jobs[] | {name,status,startedAt,completedAt,conclusion}'
-   gh run view RUN_ID --repo msfttoler/wre-flight-deck --log
-   ```
-
-   From that same selected run attempt, record the actual job name, status,
-   conclusion, `startedAt` and `completedAt`. Calculate elapsed time only
-   when that job is completed, is not skipped, and both timestamps are
-   valid, nonzero and in order; otherwise record duration **unknown**. A
-   failed or cancelled job may have an actual elapsed duration, but label it
-   non-representative of normal successful work. Do not use the workflow
-   run's total duration as a job duration. Inspect logs privately and record
-   only redacted evidence. For an older attempt, replace `ATTEMPT_NUMBER`
-   with the actual attempt shown in the run history and select it explicitly:
-
-   ```bash
-   gh run view RUN_ID --attempt ATTEMPT_NUMBER --repo msfttoler/wre-flight-deck \
-     --json databaseId,attempt,event,headBranch,headSha,status,conclusion,workflowName,url,jobs
-   gh run view RUN_ID --attempt ATTEMPT_NUMBER --repo msfttoler/wre-flight-deck \
-     --json jobs --jq '.jobs[] | {name,status,startedAt,completedAt,conclusion}'
-   gh run view RUN_ID --attempt ATTEMPT_NUMBER --repo msfttoler/wre-flight-deck --log
-   ```
-
-   If CLI access is unavailable, inspect the same available evidence in
-   GitHub instead.
-4. If there is a failing step, read its first actionable error and preceding
-   context. Distinguish an assertion from runner provisioning, dependency
-   retrieval, checkout, permission refusal or cancellation. A warning or
-   later cascading error is not automatically the cause. If the run
-   succeeded, describe its actual trace and say failure diagnosis is
-   **BLOCKED: no failing run supplied**.
-5. Inspect the executed workflow-source revision separately if it can be
-   identified. Today's default branch, the run head and the checkout SHA
-   are not automatically that revision. Mark an unavailable comparison
-   unknown. If the checked-out commit is visible, replace `CHECKOUT_SHA` in
-   `https://github.com/msfttoler/wre-flight-deck/tree/CHECKOUT_SHA` with that
-   actual full SHA and open the relevant source path. For a test-merge
-   checkout, open `https://github.com/msfttoler/wre-flight-deck/commit/CHECKOUT_SHA`
-   and examine its actual parent links before declaring a mismatch stale. If
-   the commit or parents are inaccessible, mark them unknown. Before
-   proposing a timeout decision, answer the third question: compare the
-   actual checkout with the intended change and record the selected
-   completed, non-skipped job's elapsed time, or **unknown**. Name the answer
-   to all three questions using only observed evidence. Name the smallest
-   next read, its owner and authority needs. A local `npm test` at the
-   baseline is evidence about that local revision only.
-
-**Ask:** "What would distinguish a failing assertion from an unavailable
-runner?" Look for the step that actually started and the error it reported.
-Practice now asks a separate question: do observed job durations justify
-its timeout?
-
-## 28-31: Live Quiz Sprint
-
-Read aloud; use paper, fingers, chat or private written responses. Allow
-additional response time and do not rank by speed.
-
-1. Does a cancelled job prove a failed assertion? **No.**
-2. Does today's workflow file prove what ran in an older run? **No.**
-3. Is a test-merge SHA inherently stale? **No**; inspect event and parents.
-
-## 31-33: Read, Rule Out, Return
-
-**Read** the actual event and result, or record that they are unavailable.
-**Rule out** an unrelated green run or an assumption about the checkout.
-**Return** to the evidence and smallest safe next read.
-
-## 33-35: Handoff to a timeout decision
-
-The demo traced what the available evidence can tell us about tested code.
-Now investigate a separate question in a job: is its timeout justified?
-Start practice at minute 35 even if run evidence is unavailable.
-
-## 35-70: Independent practice
-
-When your core work is on track, use the [Week 04 investigation challenge](sessions.md#make-the-practice-time-useful).
-
-Work independently on a normal job with `runs-on`. Decide whether to retain
-its timeout or ask the owner to investigate; do not remove or change an
-existing limit. A supported hold is a valid result.
-
-1. **35-40:** On the verified `wre-v1` tag, open `.github/workflows` and
-   select a workflow and job. If no run is available, use
-   `.github/workflows/ci.yml` as a source-only example. Record the path, job,
-   event, checkout and `timeout-minutes`, or mark unavailable source
-   **BLOCKED**.
-2. **40-48:** Find actual completed runs for the selected workflow and job
-   if accessible. Record the run URLs, attempts, conclusions, workflow
-   revisions and relevant workloads. If no run is available, mark duration
-   evidence **BLOCKED**; do not invent a number.
-3. **48-54:** Compare valid start and completion times with the existing
-   limit. For an observed numeric run ID, this optional read lists job
-   timestamps:
-
-   ```bash
-   RUN_ID='PASTE_ACTUAL_RUN_ID'
-   gh run view "$RUN_ID" --repo msfttoler/wre-flight-deck --json jobs --jq '.jobs[] | {name,status,startedAt,completedAt,conclusion}'
-   ```
-
-   Replace the placeholder with the ID from the actual run page. Calculate a
-   duration only for a completed, non-skipped job with valid start and end
-   timestamps (not empty or zero-time placeholders). Failed or cancelled
-   jobs may not represent normal runtime; one run is not a distribution.
-   Record unknown where evidence is missing.
-4. **54-60:** Compare the observed durations, current limit and operating
-   needs. If the approved workflow already has a timeout, do not remove it
-   for practice. Decide
-   whether to retain the limit or ask the owner to investigate. Explain both
-   the cost of runaway work and the risk of cancelling legitimate work.
-5. **60-66:** If evidence is insufficient, name the additional normal runs,
-   workload context and owner tolerance needed. If recommending a future
-   change, describe how an authorized sandbox could validate the event,
-   checkout and timeout, including runner and cost approval. A plan is not a
-   successful hosted run.
-6. **66-70:** Record the selected job, source revision, real run links and
-   durations or gaps, decision, owner and next authorized check. Keep the
-   existing limit intact and do not dispatch a workflow.
-
-### Progressive hints
-
-1. First bind the exact workflow and job to an approved source revision.
-2. Count a duration only from a completed job with valid start and end times.
-3. One short run is not a typical-runtime estimate; name the missing owner
-   tolerance or additional workload evidence instead of guessing.
-
-## If something fails
-
-- **Logs unavailable or expired:** Keep the run metadata and request
-  authorized retained logs. Do not supply a guessed error.
-- **CLI exits nonzero:** Read the actual message; distinguish an auth/network
-  problem from a failed run. The browser may still provide an authorized
-  read. Do not expose secrets or change scopes.
-- **PR head and checkout differ:** Inspect the event and the actual merge
-  parents/ref. Do not rerun merely to obtain a simpler SHA.
-- **No failing run:** Trace a successful run if available and mark the failure
-  investigation **BLOCKED**. Baseline YAML shows configuration, not that
-  a runner executed it.
-
-## 70-83: Self-check and debrief
-
-- **70-75, self-check:** Can another engineer follow the job, current limit,
-  observed durations and run links, or see exactly what is unknown?
-- **75-81, facilitator discussion:** Ask, "What evidence would justify a
-  different timeout?" Contrast stopping runaway work with cancelling a
-  legitimate long run. A single run cannot establish a typical duration.
-- **81-83, record:** State retain or investigate, the owner and any missing
-  evidence. Keep a proposed sandbox check separate from an observed run.
-
-## 83-85: Transfer and close
-
-Give the customer a revision-bound explanation and a next owner, not "rerun
-until green." A source file is not proof of a hosted run. Missing run evidence
-is **BLOCKED**; native and classroom rehearsal remain **UNREVIEWED**.
-
-References: [GitHub CLI `gh run view` manual](https://cli.github.com/manual/gh_run_view);
-[REST API workflow-job fields](https://docs.github.com/en/rest/actions/workflow-jobs).
+References: [GitHub CLI `gh run view`](https://cli.github.com/manual/gh_run_view);
+[workflow syntax: `timeout-minutes`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idtimeout-minutes).

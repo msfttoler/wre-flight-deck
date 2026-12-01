@@ -18,7 +18,7 @@ for revision-specific hosted results, not a copied success statement.
 | 01 | Actual commit history | A clean history-preserving clone; lost-commit recovery only if actually observed |
 | 02 | Native pricing and inventory tests | Actual PR/check and independently verified required-check configuration |
 | 03 | No application mutation required | Actual signed-in account and effective access |
-| 04 | Committed CI workflow | A visible actual run, event and checkout |
+| 04 | Not used; Week 04 reads `msfttoler/wre-week-02` and `msfttoler/changelog-feed` | Visible historical runs, PR 4 head and checkout logs |
 | 05 | Source packaging workflow | An existing downloadable release and successful signer-bound verification |
 | 06 | CodeQL workflow, no intentional vulnerable code | An accessible actual finding/path; otherwise finding investigation is blocked |
 | 07 | Working app and native tests | Existing Copilot access and an accepted bounded change request |
