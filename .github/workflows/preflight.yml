@@ -121,9 +121,10 @@ jobs:
             line=$(echo "$where" | cut -d: -f2)
             echo "::error file=$file,line=$line,title=Test failed on Node $NODE_VERSION::Open the run summary to see the expected and actual values."
           done
-      # Keep the evidence even when the job fails.
+      # Keep the evidence when tests fail, but not when someone cancelled the run.
+      # The ${{ }} is required here: a bare ! at the start means something else in YAML.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: test-output-node-${{ matrix.node }}
           path: test-output.txt
@@ -163,7 +164,8 @@ jobs:
   # One stable check to require in a ruleset, no matter how the matrix changes.
   report:
     name: Preflight result
-    if: always()
+    # Runs after failures too. always() would also run on a cancelled run and turn it red.
+    if: ${{ !cancelled() }}
     needs: [context, test, smoke, package]
     runs-on: ubuntu-latest
     timeout-minutes: 5
