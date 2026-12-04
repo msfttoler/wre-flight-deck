@@ -14,10 +14,10 @@ tarball behind an approval gate and uploads it as a short-lived artifact.
 | Job | Customer question it answers | Actions features |
 |---|---|---|
 | What is this run testing? | "Which commit did that green check test?" | `fetch-depth: 2`, `github.sha`, PR head SHA, job summary, `::notice` |
-| Tests (Node 24 / 26) | "Why did the check fail, and where?" | matrix from `case()` + `fromJSON`, `fail-fast: false`, step `id` + `outcome`, `::error file=,line=`, artifact with `if: always()` |
+| Tests (Node 24 / 26) | "Why did the check fail, and where?" | matrix from `case()` + `fromJSON`, `fail-fast: false`, step `id` + `outcome`, `::error file=,line=`, artifact with `if: ${{ !cancelled() }}` |
 | Smoke test / Quote SEA to DEN | "Does the running app still price correctly?" | reusable workflow with typed inputs and an output, `background: true` + `cancel:`, step `timeout-minutes` |
 | Package release candidate | "Does green mean we can ship?" | `if: inputs.package`, `environment` with a required reviewer, YAML anchor reuse |
-| Preflight result | "Which one check do we require?" | `if: always()`, `toJSON(needs)`, `contains(needs.*.result, ...)`, `permissions: {}` |
+| Preflight result | "Which one check do we require?" | `if: ${{ !cancelled() }}`, `toJSON(needs)`, `contains(needs.*.result, ...)`, `permissions: {}` |
 
 Workflow-level settings show the rest: `run-name`, `workflow_dispatch`
 inputs (string, choice, boolean), `paths-ignore`, least-privilege
