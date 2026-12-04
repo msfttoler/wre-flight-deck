@@ -12,21 +12,28 @@ They have three questions about their GitHub Actions results:
 
 **By the end:** find the cause of a failed check, say which change a green run
 actually tested, and make a retain-or-investigate call on a job timeout.
+The checkout screenshots introduce the questions. The presenter then uses
+Flight Deck's separate booking example to show how a workflow answers them.
+In practice, learners apply the same evidence decisions to unfamiliar runs.
 
 ## Scope and target
 
-This is the approved Week 04 route, hosted in the Flight Deck learner guide.
-Like Week 02, the exercise target is the separate public classroom repository
-[`msfttoler/wre-week-02`](https://github.com/msfttoler/wre-week-02), plus one
-independent Pages run in
-[`msfttoler/changelog-feed`](https://github.com/msfttoler/changelog-feed).
-It does not use the Flight Deck app or its workflows. Earlier Flight Deck
-timeout notes are retired for this week; do not mix the two routes.
+The presenter demonstrates Actions in
+[`msfttoler/wre-flight-deck`](https://github.com/msfttoler/wre-flight-deck):
+an existing draft PR, a manually started Preflight run, an environment approval
+and cancellation of an older run. The presenter needs write access to dispatch
+and must be an eligible reviewer to approve the release-candidate environment.
+The example packages source; it does not deploy an application.
 
-Everything is read-only. You need a browser signed in to GitHub.com. The `gh`
-CLI is optional and only reads public data. No clone, editor, admin role,
-peer approval, workflow dispatch, rerun or script is part of this week.
-If a page or log is unavailable, write down what is missing and keep going.
+The slides' checkout screenshots come from the separate public classroom
+repository [`msfttoler/wre-week-02`](https://github.com/msfttoler/wre-week-02).
+Learners use that repository and an independent
+[`msfttoler/changelog-feed`](https://github.com/msfttoler/changelog-feed)
+Pages run for practice, so they must make their own decisions rather than
+repeat the demo. Learner work is read-only: no dispatch, rerun,
+approval, clone, editor or admin role is required. A browser signed in to
+GitHub.com is recommended; the `gh` CLI is optional. If a page or log is
+unavailable, record what is missing instead of guessing.
 
 ## Before class
 
@@ -35,7 +42,7 @@ If a page or log is unavailable, write down what is missing and keep going.
 - Learners make one private note with four fields: failure and likely fix;
   run, event and tested code; duration and timeout; owner and next check.
 
-## The model
+## Slide 4: the model
 
 - A **workflow** file says when jobs run and what they do.
 - A **run** records what happened for one event, at one revision.
@@ -45,31 +52,74 @@ If a page or log is unavailable, write down what is missing and keep going.
 - Source, run metadata and checkout logs are three separate pieces of
   evidence. A green badge alone does not tell you which change it covered.
 
-## Facilitator demo: one checkout investigation
+## Facilitator demo: three customer questions
 
-Predict first: what would you need to see before calling the checkout change
-tested?
+The screenshots frame the checkout problem. The live demonstration uses
+Flight Deck's booking app and its
+[Preflight workflow](https://github.com/msfttoler/wre-flight-deck/blob/86cf76096a768691edbb994e860c6c865bc450f7/.github/workflows/preflight.yml).
+Results and timing below are observations from December 4, 2026, not promises
+about the next run. Check access and current run state before class.
 
-1. Open the pinned workflow
-   [`checks.yml` at `dd698ba5`](https://github.com/msfttoler/wre-week-02/blob/dd698ba5ae19b3cf9aebface5b9639e2b7a8ca51/.github/workflows/checks.yml).
-   Find `pull_request`, `contents: read`, the checkout step and
-   `timeout-minutes: 5`. This file declares configuration; it does not prove
-   which workflow revision an older run used.
-2. Open the [failed run](https://github.com/msfttoler/wre-week-02/actions/runs/43446487760/attempts/1),
-   then **Checkout tests** > **Run checkout tests**. Read the actual
-   assertion for the $49 order.
-3. Open the [later passing run](https://github.com/msfttoler/wre-week-02/actions/runs/43452777146/attempts/1).
-   Check its event and checkout before deciding which change it covers.
-   The fix is commit `26263be78b9a4e812b5a77e04299bfdba513aa5a`.
+On slide 1, the presenter opens **Actions > Preflight > Run workflow** on
+`main`, enters a reason and selects the package option. On slide 6, approve
+only if both tests and smoke succeeded and the packaging job is waiting for
+environment approval. Report a failed or unavailable check and do not approve.
+Before the slide 7 concurrency pair, confirm the candidate run reached a
+terminal state; approval alone does not establish completion. If checks failed
+or are unavailable, or the candidate remains pending or in progress, report
+the blocker and omit the pair. A newer `main` run can cancel a waiting approval.
 
-Optional CLI reads:
+### Slide 5 / Problem 1: why did the check fail?
 
-```bash
-gh run view 43446487760 --repo msfttoler/wre-week-02 --log-failed
-gh run view 43452777146 --repo msfttoler/wre-week-02 --verbose
-```
+Open [draft PR 12](https://github.com/msfttoler/wre-flight-deck/pull/12)
+and its [Preflight run](https://github.com/msfttoler/wre-flight-deck/actions/runs/47255336952).
+The PR changes the coupon calculation to include bags, contrary to the current
+contract. Read the failure annotation and test summary: the recorded test
+expected a 3602-cent discount and got 5102. The smoke job also checks a quote
+from the running application.
 
-## Independent practice (35-70)
+Ask what the numbers prove before proposing a fix. The failed assertion points
+to the rule; the product owner must decide whether to retain or change the
+contract. `fail-fast: false` lets both Node matrix jobs finish. Explicit
+`shell: bash` enables pipefail, so a failed test piped through `tee` still
+fails the step. The draft is a teaching example; do not merge it.
+
+### Slide 6 / Problem 2: what did the check test, and who approves?
+
+In the PR run, open **What is this run testing?** and compare the tested
+merge's parents with the PR head and base. The recorded test merge was
+`070278f5`, with parents `86cf760` and `4c1c615`. The screenshot shows a
+different checkout example: do not treat its commit as Flight Deck evidence.
+A merge SHA differing from the PR head is not, by itself, a stale run.
+
+Return to the presenter-started run. If both tests and smoke succeeded and
+the packaging job is waiting under **Review deployments**, the eligible
+presenter can approve `release-candidate`. Inspect the actual package result
+and its commit and hash only if produced. A green check is
+test evidence; approval is a separate decision, and the package is not a
+deployment. A [recorded branch-rule rejection](https://github.com/msfttoler/wre-flight-deck/actions/runs/47255214779)
+shows that a feature branch did not reach the package steps.
+
+### Slide 7 / Problem 3: how long should a job run?
+
+In the [PR's Flight checks run](https://github.com/msfttoler/wre-flight-deck/actions/runs/47255336883),
+the successful Browser journeys job took 10 minutes 20 seconds; browser
+installation took 9 minutes 40 seconds. Its 15-minute timeout allowed that
+slow run to finish. Use a representative history and the team's tolerance,
+not only three short runs, to choose a limit. Queued work has not started;
+check runner availability rather than increasing the execution timeout.
+
+Only after the successful test and smoke checks and the candidate's terminal
+result, the presenter can dispatch Preflight twice on `main`, a few seconds
+apart. Report the actual candidate result, including a packaging failure.
+If either check failed or is unavailable, or the candidate remains unresolved,
+omit the pair. The concurrency group identifies runs that can
+cancel each other; this workflow is configured to cancel an older run in the
+same group. Observe the actual statuses; do not assume the timing or result.
+For a deployment, use an appropriate separate group so newer CI work does not
+cancel a run awaiting approval. Learners do not dispatch these runs.
+
+## Slide 15: independent practice
 
 Work on your own. Do not edit or rerun anything.
 
@@ -80,10 +130,18 @@ Open attempt 1 of the
 Compare the build and deploy jobs. If a job failed, open the failed step and
 record the error.
 
+In this repository's Actions-based Pages deployment, **build** uploads the
+site as an artifact and **deploy** publishes it. A green build alone does not
+mean the site went live.
+
 ```bash
 gh run view 42128928514 --attempt 1 --repo msfttoler/changelog-feed --verbose
 gh run view 42128928514 --attempt 1 --repo msfttoler/changelog-feed --log-failed
 ```
+
+`--verbose` lists every job and step with its result; look for which job
+failed and at which step. `--log-failed` prints only that step's log; note
+the error text and any request ID the customer can give Support.
 
 Some log lines show `UNKNOWN STEP`; use the job and step names from
 `--verbose` or the browser. Tell the site owner what you saw and one next
@@ -120,7 +178,7 @@ If a customer says a job is "stuck" but it is still **queued**, look at
 `runs-on` and runner availability first. A longer execution timeout does not
 fix a job that never started.
 
-## Self-check and close (70-85)
+## Slide 16: self-check and debrief
 
 Write three short customer handoffs: the Pages result and next owner check;
 which checkout run does or does not apply to PR 4; and the timeout decision
@@ -129,5 +187,10 @@ with its owner. Mark anything you could not see as unknown.
 If PR 4's head changes after a run, name the new evidence the owner needs.
 Do not call a merge SHA stale only because it differs from the head.
 
+## Slide 17: close
+
+Save the evidence, owner and next authorized check for each customer answer.
+
 References: [GitHub CLI `gh run view`](https://cli.github.com/manual/gh_run_view);
+[Actions limits](https://docs.github.com/en/actions/reference/limits);
 [workflow syntax: `timeout-minutes`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idtimeout-minutes).
