@@ -1,0 +1,189 @@
+# Preflight: one readable workflow that shows what Actions can do.
+# Each block below answers one question a customer asks about CI.
+name: Preflight
+
+# The title people see in the Actions list. || picks the first non-empty value.
+run-name: "Preflight: ${{ inputs.reason || github.event.pull_request.title || github.ref_name }}"
+
+on:
+  pull_request:
+    # Docs-only PRs skip this workflow. A skipped required check waits forever.
+    paths-ignore:
+      - "docs/**"
+  # Adds a "Run workflow" button and form on the Actions tab.
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: Why are you running this?
+        type: string
+        default: Class demo
+      coverage:
+        description: How many Node.js versions to test
+        type: choice
+        options: [full, quick]
+        default: full
+      package:
+        description: Also package a release candidate (waits for approval)
+        type: boolean
+        default: false
+
+# Least privilege for every job unless a job says otherwise.
+permissions:
+  contents: read
+
+# One active run per PR or branch. A newer run cancels the older one.
+concurrency:
+  group: preflight-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Naming the shell turns on pipefail, so `tests | tee` still fails when tests fail.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  context:
+    name: What is this run testing?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Depth 2 also downloads the parents, so we can name them.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # Untrusted text (like a PR title) goes in env, never straight into the script.
+      - name: Write the run context to the summary
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          parents=$(git log -1 --format=%P)
+          {
+            echo "## What this run is testing"
+            echo "| Question | Answer |"
+            echo "|---|---|"
+            echo "| What started it? | \`$EVENT\` |"
+            echo "| Which ref? | \`$REF\` |"
+            echo "| Commit tested (\`github.sha\`) | \`$GITHUB_SHA\` |"
+            echo "| Parents of that commit | \`${parents:-none}\` |"
+            echo "| PR head commit | \`${PR_HEAD:-not a PR}\` |"
+            echo "| PR title | ${PR_TITLE:-not a PR} |"
+            echo "| Reason given | ${REASON:-not a manual run} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$PR_HEAD" ]; then
+            echo "::notice title=This PR run tested a merge::$GITHUB_SHA joins base and PR head. Parents: $parents"
+          else
+            echo "::notice title=This run tested a branch commit::$GITHUB_SHA on $REF"
+          fi
+
+  test:
+    name: Tests (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      # Let every version finish, so one failure does not hide another.
+      fail-fast: false
+      matrix:
+        # Manual "quick" runs test one version. Everything else tests both.
+        node: ${{ fromJSON(case(inputs.coverage == 'quick', '[24]', '[24, 26]')) }}
+    steps:
+      # &checkout names this step so later jobs can reuse it with *checkout.
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Run the native tests
+        id: tests
+        run: npm test 2>&1 | tee test-output.txt
+      # Runs only when the test step itself failed, not when setup failed.
+      - name: Point at the failing test
+        if: failure() && steps.tests.outcome == 'failure'
+        env:
+          NODE_VERSION: ${{ matrix.node }}
+        run: |
+          sed -n '/failing tests:/,$p' test-output.txt | grep -v '^ *at ' > failing.txt
+          {
+            echo "### Failing tests on Node $NODE_VERSION"
+            echo '```text'
+            head -n 30 failing.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Node prints "test at test/pricing.test.mjs:12:1". Turn it into a clickable annotation.
+          grep '^test at ' failing.txt | while read -r _ _ where; do
+            file=${where%%:*}
+            line=$(echo "$where" | cut -d: -f2)
+            echo "::error file=$file,line=$line,title=Test failed on Node $NODE_VERSION::Open the run summary to see the expected and actual values."
+          done
+      # Keep the evidence even when the job fails.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-output-node-${{ matrix.node }}
+          path: test-output.txt
+          retention-days: 7
+
+  smoke:
+    name: Smoke test
+    # Call the reusable workflow in this repo, and pass it inputs.
+    uses: ./.github/workflows/price-check.yml
+    with:
+      passengers: 2
+      bags: 1
+
+  package:
+    name: Package release candidate
+    # Only when someone ticked the box, and only after tests and smoke passed.
+    if: inputs.package
+    needs: [test, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The environment holds this job until a required reviewer approves it.
+    environment: release-candidate
+    steps:
+      # The same checkout step as the test job, reused through a YAML anchor.
+      - *checkout
+      - name: Build the source package
+        run: |
+          git archive --format=tar.gz --prefix=wre-flight-deck/ -o flight-deck.tar.gz HEAD
+          sha256sum flight-deck.tar.gz | tee flight-deck.tar.gz.sha256
+          echo "Packaged \`$GITHUB_SHA\`: \`$(cut -d' ' -f1 flight-deck.tar.gz.sha256)\`" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flight-deck-release-candidate
+          path: flight-deck.tar.gz*
+          retention-days: 3
+
+  # One stable check to require in a ruleset, no matter how the matrix changes.
+  report:
+    name: Preflight result
+    if: always()
+    needs: [context, test, smoke, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Summarize every job
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          TOTAL: ${{ needs.smoke.outputs.total_cents }}
+        run: |
+          {
+            echo "## Preflight result"
+            echo "| Job | Result |"
+            echo "|---|---|"
+            echo "$RESULTS" | jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"'
+            echo ""
+            echo "Smoke test quoted **${TOTAL:-no} cents** for 2 travelers, 1 bag each, with FIRSTFLIGHT."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Fail if any job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "::error title=Preflight failed::At least one job failed or was cancelled. Check the table in the summary."
+          exit 1

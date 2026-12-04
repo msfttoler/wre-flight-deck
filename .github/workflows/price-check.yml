@@ -1,0 +1,90 @@
+# A reusable workflow: other workflows call it with `uses:`, like a function.
+# It starts the real app on the runner and prices a real SEA -> DEN quote.
+name: Price check
+
+on:
+  workflow_call:
+    inputs:
+      passengers:
+        description: Travelers on the quote (1-6)
+        type: number
+        default: 2
+      bags:
+        description: Checked bags per traveler (0-2)
+        type: number
+        default: 1
+    outputs:
+      total_cents:
+        description: The quoted total in USD cents
+        value: ${{ jobs.quote.outputs.total_cents }}
+
+permissions:
+  contents: read
+
+jobs:
+  quote:
+    name: Quote SEA to DEN
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      total_cents: ${{ steps.quote.outputs.total_cents }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      # A background step keeps running while later steps go. Its log stays separate.
+      # exec makes Node the step's own process, so `cancel:` reaches the server directly.
+      - name: Start Flight Deck in the background
+        id: server
+        background: true
+        run: exec node src/server.mjs
+
+      # The only step here that could hang, so it gets its own small fence.
+      - name: Wait until the app answers
+        timeout-minutes: 1
+        run: until curl -sf http://127.0.0.1:3000/api/health; do sleep 1; done
+
+      - name: Price the direct flight with the FIRSTFLIGHT coupon
+        id: quote
+        env:
+          PASSENGERS: ${{ inputs.passengers }}
+          BAGS: ${{ inputs.bags }}
+        run: |
+          curl -sf -X POST http://127.0.0.1:3000/api/quotes \
+            -H 'Content-Type: application/json' \
+            -d "{\"flightIds\":[\"FD101\"],\"passengers\":$PASSENGERS,\"bagsPerPassenger\":$BAGS,\"coupon\":\"FIRSTFLIGHT\"}" \
+            > quote.json
+          jq '.quote | {lines, subtotalCents, discountCents, taxCents, totalCents}' quote.json
+          # Contract rule: the coupon takes 10% off base fares, never bags.
+          jq -e '.quote.discountCents == ((.quote.lines[0].amountCents / 10) | round)' quote.json
+          echo "total_cents=$(jq '.quote.totalCents' quote.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Confirm an unknown coupon is refused
+        run: |
+          status=$(curl -s -o refusal.json -w '%{http_code}' -X POST http://127.0.0.1:3000/api/quotes \
+            -H 'Content-Type: application/json' \
+            -d '{"flightIds":["FD101"],"passengers":1,"bagsPerPassenger":0,"coupon":"FREE"}')
+          jq -c . refusal.json
+          test "$status" = 400
+          jq -e '.error.code == "INVALID_COUPON"' refusal.json
+
+      - name: Add the quote to the run summary
+        run: |
+          {
+            echo "### Real quote from the running app"
+            echo "| Line | Cents |"
+            echo "|---|---:|"
+            jq -r '.quote.lines[] | "| \(.label) | \(.amountCents) |"' quote.json
+            jq -r '.quote | "| Coupon discount | -\(.discountCents) |\n| Service tax | \(.taxCents) |\n| **Total** | **\(.totalCents)** |"' quote.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Always runs, even after a failure. Without it, the job waits on the server until it times out.
+      - name: Stop Flight Deck
+        cancel: server
