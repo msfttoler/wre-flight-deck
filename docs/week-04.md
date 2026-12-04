@@ -11,7 +11,8 @@ They have three questions about their GitHub Actions results:
    number, and what evidence would change it?
 
 **By the end:** find the cause of a failed check, say which change a green run
-actually tested, and make a retain-or-investigate call on a job timeout.
+actually tested, make a retain-or-investigate call on a job timeout, and advise
+on runner choice from customer requirements and operating trade-offs.
 The checkout screenshots introduce the questions. The presenter then uses
 Flight Deck's separate booking example to show how a workflow answers them.
 In practice, learners apply the same evidence decisions to unfamiliar runs.
@@ -42,15 +43,39 @@ unavailable, record what is missing instead of guessing.
 - Learners make one private note with four fields: failure and likely fix;
   run, event and tested code; duration and timeout; owner and next check.
 
-## Slide 4: the model
+## Slide 3: workflow model (Flash Rewind stays in narration)
 
-- A **workflow** file says when jobs run and what they do.
+- An **event** can start a workflow; the YAML defines jobs, conditions and steps.
+- A **job** runs its ordered steps on a selected **runner**.
 - A **run** records what happened for one event, at one revision.
 - **Checkout** picks the code a job actually tests. For a `pull_request`
   event that can be a test merge commit, so its SHA can differ from the PR
   head without being stale.
 - Source, run metadata and checkout logs are three separate pieces of
   evidence. A green badge alone does not tell you which change it covered.
+
+The speaker opens with the Flash Rewind question: when a PR check is green,
+what did it test? Then explain the diagram. Preflight uses `pull_request` and
+`workflow_dispatch`; push and schedule are other trigger choices, not
+configured in this example. Its Node matrix tests two versions for PRs and
+full coverage; quick coverage selects one. `needs` orders
+dependent jobs, `price-check.yml` is called as a reusable workflow at the job
+level, test output is uploaded as artifacts, and the optional environment
+gates source packaging rather than app deployment.
+
+## Slide 4: choose where the job runs
+
+The visible two-column comparison is explanatory; do not provision or change
+a runner in class.
+
+| GitHub-hosted | Self-hosted |
+|---|---|
+| Start with `ubuntu-latest` when the software, capacity, network and limits fit. Larger runners are also GitHub-hosted and may add capacity or private networking in supported setups. | The customer controls the machine and network, and owns patching, hardening, availability, capacity and cleanup. |
+| Larger-runner availability, network features and cost vary by plan and platform; check the customer's actual options. | Prefer GitHub-hosted for untrusted public PRs. Ephemeral alone does not make self-hosted execution of untrusted code safe. |
+
+Ask: **What must the job run or reach, which eligible option fits, and who
+will operate it?** Private networking alone does not require self-hosted
+compute.
 
 ## Facilitator demo: three customer questions
 
@@ -68,6 +93,8 @@ Before the slide 7 concurrency pair, confirm the candidate run reached a
 terminal state; approval alone does not establish completion. If checks failed
 or are unavailable, or the candidate remains pending or in progress, report
 the blocker and omit the pair. A newer `main` run can cancel a waiting approval.
+Slides 3-4 are the workflow model and runner comparison; the live run inspection
+remains with the existing demo sequence.
 
 ### Slide 5 / Problem 1: why did the check fail?
 
@@ -178,11 +205,17 @@ If a customer says a job is "stuck" but it is still **queued**, look at
 `runs-on` and runner availability first. A longer execution timeout does not
 fix a job that never started.
 
+For a job that needs a private service and accepts public-fork PRs, recommend
+which eligible runner option to investigate and name the missing plan,
+network, cost, trust and operating details. Consider separating untrusted PR
+validation from privileged access. This is a recommendation, not a runner
+configuration exercise.
+
 ## Slide 16: self-check and debrief
 
 Write three short customer handoffs: the Pages result and next owner check;
-which checkout run does or does not apply to PR 4; and the timeout decision
-with its owner. Mark anything you could not see as unknown.
+which checkout run does or does not apply to PR 4; and the timeout and runner
+decisions with their owners. Mark anything you could not see as unknown.
 
 If PR 4's head changes after a run, name the new evidence the owner needs.
 Do not call a merge SHA stale only because it differs from the head.
