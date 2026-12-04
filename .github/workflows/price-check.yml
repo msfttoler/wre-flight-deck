@@ -40,10 +40,11 @@ jobs:
           node-version: 24
 
       # A background step keeps running while later steps go. Its log stays separate.
+      # exec makes Node the step's own process, so `cancel:` reaches the server directly.
       - name: Start Flight Deck in the background
         id: server
         background: true
-        run: npm start
+        run: exec node src/server.mjs
 
       # The only step here that could hang, so it gets its own small fence.
       - name: Wait until the app answers

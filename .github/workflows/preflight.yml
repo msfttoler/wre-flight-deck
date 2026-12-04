@@ -122,7 +122,7 @@ jobs:
             echo "::error file=$file,line=$line,title=Test failed on Node $NODE_VERSION::Open the run summary to see the expected and actual values."
           done
       # Keep the evidence even when the job fails.
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: test-output-node-${{ matrix.node }}
@@ -154,7 +154,7 @@ jobs:
           git archive --format=tar.gz --prefix=wre-flight-deck/ -o flight-deck.tar.gz HEAD
           sha256sum flight-deck.tar.gz | tee flight-deck.tar.gz.sha256
           echo "Packaged \`$GITHUB_SHA\`: \`$(cut -d' ' -f1 flight-deck.tar.gz.sha256)\`" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flight-deck-release-candidate
           path: flight-deck.tar.gz*
