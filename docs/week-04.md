@@ -21,7 +21,7 @@ In practice, learners apply the same evidence decisions to unfamiliar runs.
 
 The presenter demonstrates Actions in
 [`msfttoler/wre-flight-deck`](https://github.com/msfttoler/wre-flight-deck):
-an existing draft PR, a manually started Preflight run, an environment approval
+an existing PR, a manually started Preflight run, an environment approval
 and cancellation of an older run. The presenter needs write access to dispatch
 and must be an eligible reviewer to approve the release-candidate environment.
 The example packages source; it does not deploy an application.
@@ -98,7 +98,7 @@ remains with the existing demo sequence.
 
 ### Slide 5 / Problem 1: why did the check fail?
 
-Open [draft PR 12](https://github.com/msfttoler/wre-flight-deck/pull/12)
+Open [PR 12](https://github.com/msfttoler/wre-flight-deck/pull/12)
 and its [Preflight run](https://github.com/msfttoler/wre-flight-deck/actions/runs/47255336952).
 The PR changes the coupon calculation to include bags, contrary to the current
 contract. Read the failure annotation and test summary: the recorded test
@@ -109,7 +109,7 @@ Ask what the numbers prove before proposing a fix. The failed assertion points
 to the rule; the product owner must decide whether to retain or change the
 contract. `fail-fast: false` lets both Node matrix jobs finish. Explicit
 `shell: bash` enables pipefail, so a failed test piped through `tee` still
-fails the step. The draft is a teaching example; do not merge it.
+fails the step. The PR is a teaching example; do not merge it.
 
 ### Slide 6 / Problem 2: what did the check test, and who approves?
 
