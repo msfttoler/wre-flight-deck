@@ -20,7 +20,7 @@ export function priceItinerary(legs, passengers, bagsPerPassenger, coupon = '') 
   const chargedBags = Math.max(0, bagsPerPassenger - includedBags) * passengers;
   const bagCents = chargedBags * 2500;
   const subtotalCents = baseCents + bagCents;
-  const discountCents = coupon === 'FIRSTFLIGHT' ? roundBasisPoints(baseCents, 1000) : 0;
+  const discountCents = coupon === 'FIRSTFLIGHT' ? roundBasisPoints(subtotalCents, 1000) : 0;
   const taxCents = roundBasisPoints(subtotalCents - discountCents, 750);
   return {
     lines: [
